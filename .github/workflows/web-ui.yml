@@ -40,7 +40,6 @@ jobs:
             manager/web-ui/package-lock.json
             manager/tests/e2e/package-lock.json
 
-      # --legacy-peer-deps: pre-existing redux@5 / react-redux@8 peer conflict.
       - name: Install dependencies
         run: npm ci
 

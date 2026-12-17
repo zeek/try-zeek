@@ -82,6 +82,9 @@ Phase 1):
 Replacing those with Svelte (about 15 kB) should give **about 150 kB, roughly
 30% smaller**. Going much smaller would mean replacing Ace (see Phase 5).
 
+The Phase 2 Vite build is **159.5 kB gzipped** for the main JavaScript file,
+about 28% below the 220 kB Phase 1 build. The CSS is 27.2 kB gzipped.
+
 ## Guiding rules
 
 - **The Playwright suite in `../tests/e2e/` is the oracle.** It selects only by
@@ -218,6 +221,11 @@ full e2e suite passed unchanged after each commit. What came out of it:
 
 ## Phase 2: Svelte components (replace `App.js`)
 
+**Implemented on `topic/timw/phase2`.** The components use the Phase 1 store
+and keep the browser test selectors and existing URL behavior. Ace now has one
+editor with a session per file. The Vite build changes from Phase 3 are included
+in this branch so the components can be compiled and tested.
+
 | Component | Replaces | Notes |
 |---|---|---|
 | `App.svelte` | `App` | Layout and the initial fetches in `onMount` |
@@ -226,35 +234,35 @@ full e2e suite passed unchanged after each commit. What came out of it:
 | `CodeEditor.svelte` | `BroEditor` | Hand-written `nav-tabs` with `role="tab"` (the e2e tests rely on it); keeps the rename-by-clicking-the-active-tab behavior |
 | `AceEditor.svelte` | `react-ace` | About 50 lines: create the editor on mount, `setValue` only when content changes from outside (format, example load), and annotations through `session.setAnnotations` |
 | `RunControls.svelte` | version/pcap selects, file input, Format, `RunButton` | `bind:this` replaces the deprecated string refs |
-| `LogViewer.svelte`, `LogTable.svelte`, `RecordModal.svelte` | `BroFileViewer*` | Use `$state.raw` for rows so large logs aren't made deeply reactive; build the modal on `<dialog>` with Bootstrap classes |
+| `LogViewer.svelte`, `LogTable.svelte`, `RecordModal.svelte` | `BroFileViewer*` | Rows remain plain objects in the external store, without deep reactivity; the modal uses `<dialog>` with Bootstrap classes |
 | `icons.js` | FontAwesome | Inline SVG for the 4 icons used (plus, play, xmark, eye) |
 
-- [ ] Keep Bootstrap's CSS and drop react-bootstrap. Write the Bootstrap markup
+- [x] Keep Bootstrap's CSS and drop react-bootstrap. Write the Bootstrap markup
       by hand.
-- [ ] Components read state with `$store` and act with `store.dispatch`, using
+- [x] Components read state with `$store` and act with `store.dispatch`, using
       the existing action creators and thunks in `actions.js`. Keep state out of
       components, except purely visual state (which log row's detail is open),
       so the reducers' unit tests keep covering the app's behavior.
-- [ ] Remove `react-redux` along with `App.js`; the Svelte components read the
+- [x] Remove `react-redux` along with `App.js`; the Svelte components read the
       Phase 1 store directly.
-- [ ] Move `public/index.html` to the Vite root (`index.html`) and fix its
+- [x] Move `public/index.html` to the Vite root (`index.html`) and fix its
       malformed `<div>` nesting.
-- [ ] Ace:
+- [x] Ace:
   - import `ace-builds` directly (today it's only a transitive dependency of
     `react-ace`);
   - import `mode-zeek.js` into the bundle after Ace, instead of letting Ace fetch
     `/mode-zeek.js` at runtime (keep the Flask route for now);
   - drop the unused `mode-java` import;
-  - consider one editor with one `EditSession` per file. That's lighter and keeps
-    undo history per file. Today each tab mounts its own Ace instance.
+  - use one editor with one `EditSession` per file. This keeps undo history per
+    file and avoids one Ace instance per tab.
 
 ## Phase 3: Build, CI and deploy
 
-- [ ] Add `vite.config.js` with `build.outDir: 'build'` and
+- [x] Add `vite.config.js` with `build.outDir: 'build'` and
       `build.assetsDir: 'static'`. The output then has the layout the Dockerfile
       already copies and rsyncs (`build/*.*` → `static/`,
       `build/static/` → `static/`), so **the Dockerfile shouldn't need changes**.
-- [ ] Update `package.json`:
+- [x] Update `package.json`:
   - remove what's left of the React stack: `react`, `react-dom`, `react-ace`,
     `react-bootstrap`, `@fortawesome/*` and `react-scripts`, which takes Jest
     with it (`redux`, `redux-thunk` and `redux-logger` went in Phase 1,
@@ -263,16 +271,15 @@ full e2e suite passed unchanged after each commit. What came out of it:
 
   This also removes the need for `--legacy-peer-deps` and for the explicit
   `fontawesome-svg-core` dependency.
-- [ ] `../tests/e2e/playwright.config.js`: change the web server command to
-      `vite --port 3000 --strictPort`, or switch it to `vite build && vite preview`
-      to test the production build.
-- [ ] Add `"type": "module"` to `package.json`, and drop the
+- [x] The e2e suite's `npm start` command now invokes
+      `vite --port 3000 --strictPort` through `package.json`.
+- [x] Add `"type": "module"` to `package.json`, and drop the
       `--disable-warning` flag from `npm test` (see Phase 1).
-- [ ] Switch `src/config.js` from `process.env.REACT_APP_TRY_BRO_API_HOST` to
+- [x] Switch `src/config.js` from `process.env.REACT_APP_TRY_BRO_API_HOST` to
       `import.meta.env.VITE_TRY_BRO_API_HOST`, or drop it in favor of a Vite dev
       proxy.
-- [ ] Update the `Makefile` `dev` target (use the `VITE_` env var).
-- [ ] Update `.github/workflows/web-ui.yml`: remove the stale
+- [x] Update the `Makefile` `dev` target (use the `VITE_` env var).
+- [x] Update `.github/workflows/web-ui.yml`: remove the stale
       `--legacy-peer-deps` comment. (The unit-test step already runs
       `node:test`, since Phase 1.)
 - [ ] Switch over only when the full e2e suite passes **unchanged** in CI. Then

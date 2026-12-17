@@ -2,27 +2,21 @@
   "name": "try-bro",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "dependencies": {
-    "@fortawesome/fontawesome-svg-core": "^6.7.2",
-    "@fortawesome/free-regular-svg-icons": "^6.2.0",
-    "@fortawesome/free-solid-svg-icons": "^7.3.1",
-    "@fortawesome/react-fontawesome": "^3.5.0",
+    "ace-builds": "^1.43.0",
     "bootstrap": "^5.2.2",
-    "md5": "^2.3.0",
-    "react": "^18.2.0",
-    "react-ace": "^10.1.0",
-    "react-bootstrap": "^2.10.10",
-    "react-dom": "^18.2.0",
-    "react-redux": "^8.0.5"
+    "md5": "^2.3.0"
   },
   "devDependencies": {
-    "react-scripts": "^5.0.1"
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.46.4",
+    "vite": "^8.0.0"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'src/**/*.test.js'",
-    "eject": "react-scripts eject"
+    "start": "vite --port 3000 --strictPort",
+    "build": "vite build",
+    "test": "node --test 'src/**/*.test.js'"
   },
   "browserslist": {
     "production": [
