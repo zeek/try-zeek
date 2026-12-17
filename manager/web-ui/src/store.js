@@ -3,9 +3,7 @@
 //
 // subscribe() meets two contracts. Like a Svelte store, it calls the listener
 // with the state right away, then after every change, and returns an
-// unsubscribe function, so Svelte components can use `$store`. react-redux's
-// Provider also subscribes with it: it ignores the argument, and the first
-// call is harmless.
+// unsubscribe function, so Svelte components can use `$store`.
 
 // Like Redux's combineReducers: each key's reducer handles its own slice, and
 // the same state object comes back when no slice changed, so subscribers

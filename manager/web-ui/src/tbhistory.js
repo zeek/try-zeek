@@ -1,7 +1,7 @@
 // Hash-based URL state for try-zeek. The URL hash encodes the current view
 // as `#/<pathname>?<search>`, e.g. `#/?example=hello` or
 // `#/tryzeek/saved/abc123`. index.js listens for changes and dispatches
-// the corresponding Redux actions via handleLocationChange.
+// the corresponding actions via handleLocationChange.
 
 function parseHash() {
     const hash = window.location.hash.replace(/^#/, '') || '/';
