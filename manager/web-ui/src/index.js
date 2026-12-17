@@ -1,27 +1,19 @@
 import React from 'react';
 import { render } from 'react-dom';
-import App from './App';
+import App from './App.js';
 
-import thunk from 'redux-thunk';
-import { compose, createStore, applyMiddleware } from 'redux';
 import { Provider } from 'react-redux';
 
-import { tbhistory } from './tbhistory';
-import { handleLocationChange } from './actions';
+import { tbhistory } from './tbhistory.js';
+import { handleLocationChange } from './actions.js';
 
-import tryBroApp from './reducers';
+import tryBroApp from './reducers.js';
+import { createStore } from './store.js';
 
 import 'bootstrap/dist/css/bootstrap.css';
 
 
-const middlewares = [thunk];
-if (process.env.NODE_ENV === `development`) {
-  const createLogger = require(`redux-logger`);
-  const logger = createLogger();
-  middlewares.push(logger);
-}
-
-const store = compose(applyMiddleware(...middlewares))(createStore)(tryBroApp);
+const store = createStore(tryBroApp);
 
 tbhistory.listen(function (location) {
     if(location.action !== 'REPLACE')

@@ -1,7 +1,6 @@
-import { tbhistory, setHistoryToExample } from './tbhistory';
+import { tbhistory, setHistoryToExample } from './tbhistory.js';
 import md5 from 'md5';
-
-const API_HOST = process.env.REACT_APP_TRY_BRO_API_HOST ? process.env.REACT_APP_TRY_BRO_API_HOST : '';
+import { api } from './api.js';
 
 
 export const VERSIONS_FETCHING  = 'VERSIONS_FETCHING';
@@ -32,8 +31,7 @@ export function setVersion(version) {
 export function fetchVersions() {
   return dispatch => {
     dispatch(fetchingVersions());
-    return fetch(`${API_HOST}/versions.json`)
-      .then(response => response.json())
+    return api.versions()
       .then(json => dispatch(fetchedVersions(json)));
   };
 }
@@ -56,8 +54,7 @@ export function fetchingExamples() {
 export function fetchExamples() {
   return dispatch => {
     dispatch(fetchingExamples());
-    return fetch(`${API_HOST}/static/examples/examples.json`)
-      .then(response => response.json())
+    return api.examples()
       .then(json => dispatch(fetchedExamples(json)));
   };
 }
@@ -172,21 +169,8 @@ export function execSubmit(pcap_uploaded) {
         if (pcapfile !== null && pcap_uploaded !== true) {
             return upload_and_reexec(dispatch, pcapfile);
         }
-        var opts =  {
-            method: 'post',
-            headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                sources: sources,
-                version: version,
-                pcap: pcap
-            })
-        };
         dispatch(execRunning());
-        return fetch(`${API_HOST}/run`, opts)
-            .then(response => response.json())
+        return api.run({ sources, version, pcap })
             .then(json => {
                 dispatch(execComplete(json));
                 dispatch(execFetchFiles(json.job));
@@ -205,8 +189,7 @@ function upload_and_reexec(dispatch, file) {
 }
 
 function check_or_upload_pcap(dispatch, file, checksum){
-    fetch(`${API_HOST}/pcap/${checksum}`)
-        .then(response => response.json())
+    api.pcapExists(checksum)
         .then(response => {
             if (response.status) {
                 //pcap already exists on server
@@ -219,32 +202,17 @@ function check_or_upload_pcap(dispatch, file, checksum){
 }
 
 function upload_pcap(dispatch, file, checksum) {
-    var xhr = new XMLHttpRequest();
-    xhr.upload.addEventListener('progress', function(e) {
-        if (e.lengthComputable) {
-            var percentage = Math.round((e.loaded * 100) / e.total);
-            dispatch(pcapProgress(percentage));
-        }
-    }, false);
-    xhr.onreadystatechange = function() {
-        if(xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
+    api.uploadPcap(file, checksum, pct => dispatch(pcapProgress(pct)))
+        .then(() => {
             dispatch(pcapUploaded(checksum));
             dispatch(execSubmit(true));
-        }
-    };
-
-    var fd = new FormData();
-    fd.append('pcap', file);
-
-    xhr.open('POST', `${API_HOST}/pcap/upload/${checksum}`, true);
-    xhr.send(fd);
+        });
 }
 
 export function execFetchFiles(job) {
     return dispatch => {
         dispatch(execFetchingFiles())
-        return fetch(`${API_HOST}/files/${job}.json`)
-            .then(response => response.json())
+        return api.files(job)
             .then(json => dispatch(execFetchedFiles(json.files)));
     }
 }
@@ -291,8 +259,7 @@ export const PCAP_UPLOADED = 'PCAP_UPLOADED'
 export function fetchPcaps() {
   return dispatch => {
     dispatch(fetchingPcaps());
-    return fetch(`${API_HOST}/pcaps.json`)
-      .then(response => response.json())
+    return api.pcaps()
       .then(json => dispatch(fetchedPcaps(json)));
   };
 }
@@ -339,8 +306,7 @@ export function pcapUploaded(checksum) {
 
 export function loadSaved(job, autorun) {
     return dispatch => {
-        return fetch(`${API_HOST}/saved/${job}`)
-            .then(response => response.json())
+        return api.saved(job)
             .then(json => {
                 dispatch(setCode(json.sources));
                 dispatch(setVersion(json.version));
@@ -355,18 +321,7 @@ export function formatSubmit() {
     return (dispatch, getState) => {
         const state = getState();
         const sources = state.code.sources;
-        var opts =  {
-            method: 'post',
-            headers: {
-                'Accept': 'application/json',
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                sources: sources,
-            })
-        };
-        return fetch(`${API_HOST}/format`, opts)
-            .then(response => response.json())
+        return api.format(sources)
             .then(json => {
                 dispatch(setCode(json.sources));
                 dispatch(setExecErrors(json.errors));

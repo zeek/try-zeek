@@ -17,10 +17,12 @@ work fine on their own. Each one peer-depends on React's version:
 - `@fortawesome/react-fontawesome` wraps FontAwesome and has its own peer
   dependency on `fontawesome-svg-core`. This caused the blank-page crash when
   that package was pruned.
-- `react-redux` wraps Redux. The dependabot bump to `redux@5` conflicts with
-  `react-redux@8`, which is why `--legacy-peer-deps` is needed.
+- `react-redux` wraps Redux. A dependabot bump to `redux@5` conflicted with
+  `react-redux@8` and had to be reverted (`b966d75`). (Phase 1 removed Redux
+  itself; `react-redux` goes in Phase 2.)
 - `react-scripts` (Create React App) is deprecated and pins webpack, Babel, Jest
-  and ESLint all at once. Most of the lockfile's **1,469 packages** come from it.
+  and ESLint all at once. Most of the lockfile's **1,465 packages** (1,469
+  before Phase 1) come from it.
 
 ## Target stack
 
@@ -35,7 +37,7 @@ work fine on their own. Each one peer-depends on React's version:
 | E2E tests | `@playwright/test` | none |
 
 A scratch install of this stack (including Vitest and jsdom) came to **119
-packages**. Without Vitest and jsdom it's **74**, compared with 1,469 today.
+packages**. Without Vitest and jsdom it's **74**, compared with 1,465 today.
 
 ### Coupling that remains
 
@@ -64,12 +66,14 @@ added to dependabot later, put `svelte`, `vite` and
   core from Phase 1 supports either choice, so this can be decided at the start
   of Phase 2.
 - **Vitest instead of `node:test`.** Vitest would be a smaller change from Jest,
-  but it peer-depends on Vite and needs jsdom. After Phase 1 the logic under test
-  is plain JS, so `node:test` is enough.
+  but it peer-depends on Vite and needs jsdom. The logic under test was already
+  plain JS (only `App.test.js` rendered React), so `node:test` is enough, with
+  a small fake `window` (`src/fake-window.js`) in place of jsdom.
 
 ## Bundle size
 
-The current main bundle is 221 kB gzipped:
+Before the migration, the main bundle was 221 kB gzipped (220 kB after
+Phase 1):
 
 - The Ace core is about 127 kB.
 - `mode-java` is about 11 kB and is unused (`mode-zeek.js` doesn't depend on it).
@@ -87,8 +91,14 @@ Replacing those with Svelte (about 15 kB) should give **about 150 kB, roughly
 - **Port behavior as it is, then fix bugs.** Known bugs (Phase 4) are kept
   during the port, so a failing e2e test always means the port is wrong. Each
   fix goes in its own commit with a test.
-- **One branch, one commit (or a few) per phase,** with all tests passing after
-  each.
+- **One branch per phase, one commit per checklist item,** with all tests
+  passing after each commit.
+- **Change the test setup before the code it tests.** Phase 1 ported the unit
+  tests to `node:test` last, so the new store and API tests were written for
+  Jest and then converted. The port didn't depend on the store or API changes,
+  so doing it first would have meant writing those tests once, and changing
+  the runner while the code under test stood still. Write any new unit tests
+  in later phases directly for `node:test`.
 
 ---
 
@@ -134,36 +144,68 @@ disabling the code it guards:
 
 ## Phase 1: Framework-free core
 
-The React UI stays in place during this phase, and the full e2e suite must keep
-passing unchanged.
+**Done** (branch `topic/timw/phase1`). The React UI stayed in place, and the
+full e2e suite passed unchanged after each commit. What came out of it:
 
-- [ ] Replace `redux` and `redux-thunk` with a small `src/store.js` (about 20
+- `src/store.js` runs the app, with `react-redux` on top until Phase 2. The
+  console warnings the app logs all come from code this phase didn't touch
+  (`ReactDOM.render`, the Bootstrap 3 props in Phase 4 bug 2, and Ace's
+  dynamic mode loading, which Phase 2 replaces).
+- `redux`, `redux-thunk` and `redux-logger` are gone: four packages left the
+  lockfile, and the main bundle is about 1 kB smaller.
+- `src/api.js` holds every backend request. `uploadPcap` is now a promise
+  that rejects unless the server answers 200; nothing handles that yet (Phase
+  4 bug 10).
+- `npm test` runs 77 unit tests on `node:test` in about 0.1 s. They need
+  Node 22.7 or later, for ES module syntax detection; CI uses 24. The
+  Dockerfile's `node:22.12` image only builds the app, so it isn't affected.
+  The first CI run on Node 24 failed: given a directory (`--test src/`), Node
+  24 runs it as a script, which loads `src/index.js` (JSX), while Node 26
+  searches it for test files. `npm test` now passes a glob,
+  `'src/**/*.test.js'`, which means the same on both.
+
+- [x] Replace `redux` and `redux-thunk` with a small `src/store.js` (about 20
       lines):
-  - one combined reducer and a `subscribe` method. `reducers.js` swaps
-    `combineReducers` from `redux` for a local one;
+  - one combined reducer. `reducers.js` swaps `combineReducers` from `redux`
+    for a local one, which, like Redux's, returns the same state object when no
+    slice changed, so `react-redux` doesn't re-render for nothing;
   - a `dispatch` that runs functions as thunks with `(dispatch, getState)`, and
     returns what they return (`loadExample` chains on `dispatch(...).then`);
-  - it matches the Svelte store contract, so components can use `$store`
-    directly.
+  - a `subscribe(listener)` that meets both contracts. Like a Svelte store, it
+    calls the listener with the state right away, then after every dispatch,
+    and returns an unsubscribe function, so Svelte components can use `$store`
+    directly. `react-redux` ignores the argument, and the first call is
+    harmless: its `Provider` (the only direct subscriber) sets its change
+    handler before subscribing;
+  - unit tests for all of the above.
 
   **Keep `react-redux` until Phase 2.** `App.js` uses `connect`, and
   `Provider`/`connect` work with any store that has `getState`, `subscribe` and
   `dispatch`, so they run on the new store unchanged. Drop `redux-logger`
   (development-only logging in `index.js`).
-- [ ] Leave `actions.js`, `broutil.js` and `tbhistory.js` mostly unchanged. That
+- [x] Leave `actions.js`, `broutil.js` and `tbhistory.js` mostly unchanged. That
       keeps the existing unit tests valid.
-- [ ] Move the network calls into `src/api.js`. Read the API host in one place,
+- [x] Move the network calls into `src/api.js`. Read the API host in one place,
       `src/config.js`, still from `process.env.REACT_APP_TRY_BRO_API_HOST`.
       `import.meta.env` doesn't work while Create React App builds the app, so
-      the switch to `VITE_TRY_BRO_API_HOST` waits for Phase 3.
-- [ ] Port the unit tests from Jest (`react-scripts test`) to `node:test` and
+      the switch to `VITE_TRY_BRO_API_HOST` waits for Phase 3. The e2e mocks
+      match any host, so add unit tests for the URLs `api.js` builds, with and
+      without a host.
+- [x] Port the unit tests from Jest (`react-scripts test`) to `node:test` and
       `node:assert`:
-  - `npm test` becomes `node --test src/`;
+  - `npm test` becomes
+    `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'src/**/*.test.js'`
+    (a glob, not a directory: see the note above);
   - the source files need to be valid ESM for Node:
-    - imports need explicit extensions (`./tbhistory.js`), which CRA also
-      accepts;
-    - either add `"type": "module"` to `package.json` (then check that
-      `npm start` and `npm run build` still work under CRA) or use `.mjs`;
+    - relative imports need explicit extensions (`./tbhistory.js`), which CRA
+      also accepts;
+    - **don't** add `"type": "module"` yet. Under CRA it makes webpack require
+      full file names on package subpath imports too
+      (`react-bootstrap/Container`, `ace-builds/src-noconflict/ace`), so the
+      build fails. Node (22.7 and later; CI uses 24) detects ES module syntax
+      in `.js` files by itself. Run the tests with
+      `--disable-warning=MODULE_TYPELESS_PACKAGE_JSON`, so it doesn't print a
+      warning for every file. Phase 3 adds `"type": "module"` with Vite;
   - `jest.fn` and `jest.spyOn` become `mock.fn` and `mock.method` from
     `node:test`;
   - stub `fetch`, `window.location` and `FileReader` where the tests need
@@ -189,6 +231,10 @@ passing unchanged.
 
 - [ ] Keep Bootstrap's CSS and drop react-bootstrap. Write the Bootstrap markup
       by hand.
+- [ ] Components read state with `$store` and act with `store.dispatch`, using
+      the existing action creators and thunks in `actions.js`. Keep state out of
+      components, except purely visual state (which log row's detail is open),
+      so the reducers' unit tests keep covering the app's behavior.
 - [ ] Remove `react-redux` along with `App.js`; the Svelte components read the
       Phase 1 store directly.
 - [ ] Move `public/index.html` to the Vite root (`index.html`) and fix its
@@ -210,8 +256,9 @@ passing unchanged.
       `build/static/` → `static/`), so **the Dockerfile shouldn't need changes**.
 - [ ] Update `package.json`:
   - remove what's left of the React stack: `react`, `react-dom`, `react-ace`,
-    `react-bootstrap`, `@fortawesome/*` and `react-scripts` (`redux`,
-    `redux-thunk` and `redux-logger` go in Phase 1, `react-redux` in Phase 2);
+    `react-bootstrap`, `@fortawesome/*` and `react-scripts`, which takes Jest
+    with it (`redux`, `redux-thunk` and `redux-logger` went in Phase 1,
+    `react-redux` goes in Phase 2);
   - add the stack listed above.
 
   This also removes the need for `--legacy-peer-deps` and for the explicit
@@ -219,13 +266,15 @@ passing unchanged.
 - [ ] `../tests/e2e/playwright.config.js`: change the web server command to
       `vite --port 3000 --strictPort`, or switch it to `vite build && vite preview`
       to test the production build.
+- [ ] Add `"type": "module"` to `package.json`, and drop the
+      `--disable-warning` flag from `npm test` (see Phase 1).
 - [ ] Switch `src/config.js` from `process.env.REACT_APP_TRY_BRO_API_HOST` to
       `import.meta.env.VITE_TRY_BRO_API_HOST`, or drop it in favor of a Vite dev
       proxy.
 - [ ] Update the `Makefile` `dev` target (use the `VITE_` env var).
 - [ ] Update `.github/workflows/web-ui.yml`: remove the stale
-      `--legacy-peer-deps` comment. (The unit-test step moves to `node:test` in
-      Phase 1.)
+      `--legacy-peer-deps` comment. (The unit-test step already runs
+      `node:test`, since Phase 1.)
 - [ ] Switch over only when the full e2e suite passes **unchanged** in CI. Then
       check manually against the real Docker stack: an actual Zeek run, a pcap
       upload, and stepping through the tutorial pages.
@@ -263,7 +312,10 @@ passing unchanged.
        while the run was in progress. Decide whether the reload should keep the
        current tab, or skip replacing sources that haven't changed.
 10. [ ] Failed requests leave the UI stuck. Nothing checks the response
-        status, and no fetch has an error handler:
+        status, and no request has an error handler. Since Phase 1, every
+        request goes through `src/api.js`, which is the place to check the
+        status, and `uploadPcap` already rejects on failure, for the action to
+        catch:
     - a `/run` that fails (500, or 502 when gunicorn times out) leaves the
       button on "Running..." for good;
     - an upload that fails leaves it on "Uploading" for good. One that

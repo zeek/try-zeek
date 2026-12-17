@@ -9,12 +9,12 @@ import 'ace-builds/src-noconflict/mode-java';
 
 import AceEditor from 'react-ace';
 
-import { fetchVersions, setVersion } from './actions';
-import { fetchExamples, hideExample, showExample } from './actions';
-import { codeAddFile, codeSelectFile, codeRenameFile, codeEditFile } from './actions';
-import { execReset, execSubmit } from './actions';
-import { fetchPcaps, pcapSelected, pcapFileChanged } from './actions';
-import { formatSubmit } from './actions';
+import { fetchVersions, setVersion } from './actions.js';
+import { fetchExamples, hideExample, showExample } from './actions.js';
+import { codeAddFile, codeSelectFile, codeRenameFile, codeEditFile } from './actions.js';
+import { execReset, execSubmit } from './actions.js';
+import { fetchPcaps, pcapSelected, pcapFileChanged } from './actions.js';
+import { formatSubmit } from './actions.js';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus, faPlay, faXmark } from '@fortawesome/free-solid-svg-icons'
@@ -28,7 +28,7 @@ import Col from 'react-bootstrap/Col';
 import {Table} from 'react-bootstrap';
 import {Modal} from 'react-bootstrap';
 
-import { setHistoryToExample } from './tbhistory';
+import { setHistoryToExample } from './tbhistory.js';
 
 var DropDown = ({options, includeBlank, selected, onChange, testid}) => {
     if(includeBlank) {
