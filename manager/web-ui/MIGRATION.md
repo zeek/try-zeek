@@ -158,7 +158,7 @@ passing unchanged.
   (development-only logging in `index.js`).
 - [ ] Leave `actions.js`, `broutil.js` and `tbhistory.js` mostly unchanged. That
       keeps the existing unit tests valid.
-- [ ] Move the network calls into `src/api.js`. Read the API host in one place,
+- [x] Move the network calls into `src/api.js`. Read the API host in one place,
       `src/config.js`, still from `process.env.REACT_APP_TRY_BRO_API_HOST`.
       `import.meta.env` doesn't work while Create React App builds the app, so
       the switch to `VITE_TRY_BRO_API_HOST` waits for Phase 3. The e2e mocks

@@ -1,0 +1,113 @@
+import { createApi } from './api';
+
+// The e2e mocks match requests to any host, so the URLs, including the API
+// host prefix, are checked here.
+
+let calls;
+
+beforeEach(() => {
+  calls = [];
+  global.fetch = (url, opts) => {
+    calls.push({ url, opts });
+    return Promise.resolve({ json: () => Promise.resolve({ url }) });
+  };
+});
+
+const GETS = [
+  ['versions', [], '/versions.json'],
+  ['examples', [], '/static/examples/examples.json'],
+  ['pcaps', [], '/pcaps.json'],
+  ['files', ['abc123'], '/files/abc123.json'],
+  ['saved', ['abc123'], '/saved/abc123'],
+  ['pcapExists', ['d41d8cd98f00b204e9800998ecf8427e'], '/pcap/d41d8cd98f00b204e9800998ecf8427e'],
+];
+
+for (const host of ['', 'http://api.example']) {
+  describe(`with host ${JSON.stringify(host)}`, () => {
+    const api = createApi(host);
+
+    for (const [name, args, path] of GETS) {
+      it(`${name} GETs ${path} and returns the parsed JSON`, async () => {
+        await expect(api[name](...args)).resolves.toEqual({ url: host + path });
+        expect(calls).toEqual([{ url: host + path, opts: undefined }]);
+      });
+    }
+
+    it('run POSTs {sources, version, pcap} as JSON to /run', async () => {
+      const sources = [{ name: 'main.zeek', content: '# hi' }];
+      await api.run({ sources, version: '7.0', pcap: 'http.pcap' });
+      expect(calls).toHaveLength(1);
+      expect(calls[0].url).toBe(`${host}/run`);
+      expect(calls[0].opts.method).toBe('post');
+      expect(calls[0].opts.headers).toEqual({
+        'Accept': 'application/json',
+        'Content-Type': 'application/json'
+      });
+      expect(JSON.parse(calls[0].opts.body)).toEqual({ sources, version: '7.0', pcap: 'http.pcap' });
+    });
+
+    it('format POSTs {sources} as JSON to /format', async () => {
+      const sources = [{ name: 'main.zeek', content: '# hi' }];
+      await api.format(sources);
+      expect(calls[0].url).toBe(`${host}/format`);
+      expect(calls[0].opts.method).toBe('post');
+      expect(JSON.parse(calls[0].opts.body)).toEqual({ sources });
+    });
+  });
+}
+
+describe('uploadPcap', () => {
+  let xhrs;
+
+  // Just enough of XMLHttpRequest for uploadPcap.
+  class FakeXHR {
+    static DONE = 4;
+    constructor() {
+      this.readyState = 0;
+      this.status = 0;
+      this.listeners = {};
+      this.upload = { addEventListener: (type, fn) => { this.listeners[type] = fn; } };
+      xhrs.push(this);
+    }
+    open(method, url) { Object.assign(this, { method, url }); }
+    send(body) { this.body = body; }
+    progress(loaded, total) {
+      this.listeners.progress({ lengthComputable: true, loaded, total });
+    }
+    finish(status) {
+      this.readyState = FakeXHR.DONE;
+      this.status = status;
+      this.onreadystatechange();
+    }
+  }
+
+  beforeEach(() => {
+    xhrs = [];
+    global.XMLHttpRequest = FakeXHR;
+  });
+
+  it('POSTs the file as multipart form data, reporting progress', async () => {
+    const progress = [];
+    const file = new Blob(['pcap bytes']);
+    const done = createApi('http://api.example').uploadPcap(file, 'abc123', (pct) => progress.push(pct));
+
+    expect(xhrs).toHaveLength(1);
+    const xhr = xhrs[0];
+    expect(xhr.method).toBe('POST');
+    expect(xhr.url).toBe('http://api.example/pcap/upload/abc123');
+    expect(xhr.body.get('pcap')).toBeInstanceOf(Blob);
+
+    xhr.progress(1, 3);
+    xhr.progress(3, 3);
+    xhr.finish(200);
+    await expect(done).resolves.toBeUndefined();
+    expect(progress).toEqual([33, 100]);
+  });
+
+  it('rejects when the server does not answer 200', async () => {
+    const done = createApi('').uploadPcap(new Blob(['x']), 'abc123', () => {});
+    expect(xhrs[0].url).toBe('/pcap/upload/abc123');
+    xhrs[0].finish(500);
+    await expect(done).rejects.toThrow('HTTP 500');
+  });
+});
