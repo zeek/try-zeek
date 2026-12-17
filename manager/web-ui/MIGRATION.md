@@ -17,8 +17,8 @@ work fine on their own. Each one peer-depends on React's version:
 - `@fortawesome/react-fontawesome` wraps FontAwesome and has its own peer
   dependency on `fontawesome-svg-core`. This caused the blank-page crash when
   that package was pruned.
-- `react-redux` wraps Redux. The dependabot bump to `redux@5` conflicts with
-  `react-redux@8`, which is why `--legacy-peer-deps` is needed.
+- `react-redux` wraps Redux. A dependabot bump to `redux@5` conflicted with
+  `react-redux@8` and had to be reverted (`b966d75`).
 - `react-scripts` (Create React App) is deprecated and pins webpack, Babel, Jest
   and ESLint all at once. Most of the lockfile's **1,469 packages** come from it.
 
@@ -87,8 +87,8 @@ Replacing those with Svelte (about 15 kB) should give **about 150 kB, roughly
 - **Port behavior as it is, then fix bugs.** Known bugs (Phase 4) are kept
   during the port, so a failing e2e test always means the port is wrong. Each
   fix goes in its own commit with a test.
-- **One branch, one commit (or a few) per phase,** with all tests passing after
-  each.
+- **One branch per phase, one commit per checklist item,** with all tests
+  passing after each commit.
 
 ---
 
@@ -139,12 +139,18 @@ passing unchanged.
 
 - [ ] Replace `redux` and `redux-thunk` with a small `src/store.js` (about 20
       lines):
-  - one combined reducer and a `subscribe` method. `reducers.js` swaps
-    `combineReducers` from `redux` for a local one;
+  - one combined reducer. `reducers.js` swaps `combineReducers` from `redux`
+    for a local one, which, like Redux's, returns the same state object when no
+    slice changed, so `react-redux` doesn't re-render for nothing;
   - a `dispatch` that runs functions as thunks with `(dispatch, getState)`, and
     returns what they return (`loadExample` chains on `dispatch(...).then`);
-  - it matches the Svelte store contract, so components can use `$store`
-    directly.
+  - a `subscribe(listener)` that meets both contracts. Like a Svelte store, it
+    calls the listener with the state right away, then after every dispatch,
+    and returns an unsubscribe function, so Svelte components can use `$store`
+    directly. `react-redux` ignores the argument, and the first call is
+    harmless: its `Provider` (the only direct subscriber) sets its change
+    handler before subscribing;
+  - unit tests for all of the above.
 
   **Keep `react-redux` until Phase 2.** `App.js` uses `connect`, and
   `Provider`/`connect` work with any store that has `getState`, `subscribe` and
@@ -155,15 +161,23 @@ passing unchanged.
 - [ ] Move the network calls into `src/api.js`. Read the API host in one place,
       `src/config.js`, still from `process.env.REACT_APP_TRY_BRO_API_HOST`.
       `import.meta.env` doesn't work while Create React App builds the app, so
-      the switch to `VITE_TRY_BRO_API_HOST` waits for Phase 3.
+      the switch to `VITE_TRY_BRO_API_HOST` waits for Phase 3. The e2e mocks
+      match any host, so add unit tests for the URLs `api.js` builds, with and
+      without a host.
 - [ ] Port the unit tests from Jest (`react-scripts test`) to `node:test` and
       `node:assert`:
-  - `npm test` becomes `node --test src/`;
+  - `npm test` becomes
+    `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/`;
   - the source files need to be valid ESM for Node:
-    - imports need explicit extensions (`./tbhistory.js`), which CRA also
-      accepts;
-    - either add `"type": "module"` to `package.json` (then check that
-      `npm start` and `npm run build` still work under CRA) or use `.mjs`;
+    - relative imports need explicit extensions (`./tbhistory.js`), which CRA
+      also accepts;
+    - **don't** add `"type": "module"` yet. Under CRA it makes webpack require
+      full file names on package subpath imports too
+      (`react-bootstrap/Container`, `ace-builds/src-noconflict/ace`), so the
+      build fails. Node (22.7 and later; CI uses 24) detects ES module syntax
+      in `.js` files by itself. Run the tests with
+      `--disable-warning=MODULE_TYPELESS_PACKAGE_JSON`, so it doesn't print a
+      warning for every file. Phase 3 adds `"type": "module"` with Vite;
   - `jest.fn` and `jest.spyOn` become `mock.fn` and `mock.method` from
     `node:test`;
   - stub `fetch`, `window.location` and `FileReader` where the tests need
@@ -219,6 +233,8 @@ passing unchanged.
 - [ ] `../tests/e2e/playwright.config.js`: change the web server command to
       `vite --port 3000 --strictPort`, or switch it to `vite build && vite preview`
       to test the production build.
+- [ ] Add `"type": "module"` to `package.json`, and drop the
+      `--disable-warning` flag from `npm test` (see Phase 1).
 - [ ] Switch `src/config.js` from `process.env.REACT_APP_TRY_BRO_API_HOST` to
       `import.meta.env.VITE_TRY_BRO_API_HOST`, or drop it in favor of a Vite dev
       proxy.
