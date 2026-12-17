@@ -137,7 +137,7 @@ disabling the code it guards:
 The React UI stays in place during this phase, and the full e2e suite must keep
 passing unchanged.
 
-- [ ] Replace `redux` and `redux-thunk` with a small `src/store.js` (about 20
+- [x] Replace `redux` and `redux-thunk` with a small `src/store.js` (about 20
       lines):
   - one combined reducer. `reducers.js` swaps `combineReducers` from `redux`
     for a local one, which, like Redux's, returns the same state object when no

@@ -1,10 +1,9 @@
 import { handleLocationChange, execSubmit, formatSubmit, setCode, setVersion, pcapSelected } from './actions';
-import { createStore, applyMiddleware } from 'redux';
-import thunk from 'redux-thunk';
+import { createStore } from './store';
 import tryBroApp from './reducers';
 
 function makeStore() {
-  return createStore(tryBroApp, applyMiddleware(thunk));
+  return createStore(tryBroApp);
 }
 
 function location({ pathname = '/', search = '', hash = '' } = {}) {

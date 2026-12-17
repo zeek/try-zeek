@@ -13,13 +13,10 @@
     "react-ace": "^10.1.0",
     "react-bootstrap": "^2.10.10",
     "react-dom": "^18.2.0",
-    "react-redux": "^8.0.5",
-    "redux": "^4.0.0",
-    "redux-thunk": "^2.4.2"
+    "react-redux": "^8.0.5"
   },
   "devDependencies": {
-    "react-scripts": "^5.0.1",
-    "redux-logger": "^2.7.0"
+    "react-scripts": "^5.0.1"
   },
   "scripts": {
     "start": "react-scripts start",

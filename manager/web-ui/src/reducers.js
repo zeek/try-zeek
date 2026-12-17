@@ -1,4 +1,4 @@
-import { combineReducers } from 'redux';
+import { combineReducers } from './store';
 import { VERSIONS_FETCHING, VERSIONS_FETCHED, VERSIONS_SET } from './actions';
 import { EXAMPLES_FETCHING, EXAMPLES_FETCHED, EXAMPLE_SELECTED, EXAMPLE_HIDE, EXAMPLE_SHOW } from './actions';
 import { CODE_SET, CODE_ADD_FILE, CODE_SELECT_FILE, CODE_RENAME_FILE, CODE_EDIT_FILE } from './actions';
