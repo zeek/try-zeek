@@ -21,7 +21,7 @@
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
-    "test": "react-scripts test --env=jsdom",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/",
     "eject": "react-scripts eject"
   },
   "browserslist": {

@@ -1,6 +1,6 @@
-import { tbhistory, setHistoryToExample } from './tbhistory';
+import { tbhistory, setHistoryToExample } from './tbhistory.js';
 import md5 from 'md5';
-import { api } from './api';
+import { api } from './api.js';
 
 
 export const VERSIONS_FETCHING  = 'VERSIONS_FETCHING';

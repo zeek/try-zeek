@@ -5,7 +5,8 @@ name: web-ui tests
 # webServer config, so no Zeek backend is required. The suite lives in
 # manager/tests/e2e with its own package.json. This suite is
 # framework-agnostic and is the correctness oracle for the React -> Svelte
-# migration. This also runs the regular unit tests for complete testing.
+# migration. This also runs the web UI's unit tests (node:test, in
+# manager/web-ui/src).
 
 on:
   push:
@@ -51,8 +52,8 @@ jobs:
         working-directory: manager/tests/e2e
         run: npx playwright install --with-deps chromium
 
-      - name: Run Jest tests
-        run: npm run test
+      - name: Run unit tests
+        run: npm test
 
       # Playwright's webServer config builds/serves the app (npm start) and
       # tears it down when the run finishes.

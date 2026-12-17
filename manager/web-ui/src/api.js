@@ -3,7 +3,7 @@
 // Responses are parsed as JSON without checking their status, and nothing
 // here handles errors: that's how the app has always behaved, and it's kept
 // as-is until it's fixed (MIGRATION.md, Phase 4 bug 10).
-import { API_HOST } from './config';
+import { API_HOST } from './config.js';
 
 function postJSON(url, body) {
   return fetch(url, {

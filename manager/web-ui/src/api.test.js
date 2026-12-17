@@ -1,4 +1,7 @@
-import { createApi } from './api';
+import { beforeEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createApi } from './api.js';
 
 // The e2e mocks match requests to any host, so the URLs, including the API
 // host prefix, are checked here.
@@ -28,30 +31,30 @@ for (const host of ['', 'http://api.example']) {
 
     for (const [name, args, path] of GETS) {
       it(`${name} GETs ${path} and returns the parsed JSON`, async () => {
-        await expect(api[name](...args)).resolves.toEqual({ url: host + path });
-        expect(calls).toEqual([{ url: host + path, opts: undefined }]);
+        assert.deepEqual(await api[name](...args), { url: host + path });
+        assert.deepEqual(calls, [{ url: host + path, opts: undefined }]);
       });
     }
 
     it('run POSTs {sources, version, pcap} as JSON to /run', async () => {
       const sources = [{ name: 'main.zeek', content: '# hi' }];
       await api.run({ sources, version: '7.0', pcap: 'http.pcap' });
-      expect(calls).toHaveLength(1);
-      expect(calls[0].url).toBe(`${host}/run`);
-      expect(calls[0].opts.method).toBe('post');
-      expect(calls[0].opts.headers).toEqual({
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].url, `${host}/run`);
+      assert.equal(calls[0].opts.method, 'post');
+      assert.deepEqual(calls[0].opts.headers, {
         'Accept': 'application/json',
         'Content-Type': 'application/json'
       });
-      expect(JSON.parse(calls[0].opts.body)).toEqual({ sources, version: '7.0', pcap: 'http.pcap' });
+      assert.deepEqual(JSON.parse(calls[0].opts.body), { sources, version: '7.0', pcap: 'http.pcap' });
     });
 
     it('format POSTs {sources} as JSON to /format', async () => {
       const sources = [{ name: 'main.zeek', content: '# hi' }];
       await api.format(sources);
-      expect(calls[0].url).toBe(`${host}/format`);
-      expect(calls[0].opts.method).toBe('post');
-      expect(JSON.parse(calls[0].opts.body)).toEqual({ sources });
+      assert.equal(calls[0].url, `${host}/format`);
+      assert.equal(calls[0].opts.method, 'post');
+      assert.deepEqual(JSON.parse(calls[0].opts.body), { sources });
     });
   });
 }
@@ -91,23 +94,23 @@ describe('uploadPcap', () => {
     const file = new Blob(['pcap bytes']);
     const done = createApi('http://api.example').uploadPcap(file, 'abc123', (pct) => progress.push(pct));
 
-    expect(xhrs).toHaveLength(1);
+    assert.equal(xhrs.length, 1);
     const xhr = xhrs[0];
-    expect(xhr.method).toBe('POST');
-    expect(xhr.url).toBe('http://api.example/pcap/upload/abc123');
-    expect(xhr.body.get('pcap')).toBeInstanceOf(Blob);
+    assert.equal(xhr.method, 'POST');
+    assert.equal(xhr.url, 'http://api.example/pcap/upload/abc123');
+    assert.ok(xhr.body.get('pcap') instanceof Blob);
 
     xhr.progress(1, 3);
     xhr.progress(3, 3);
     xhr.finish(200);
-    await expect(done).resolves.toBeUndefined();
-    expect(progress).toEqual([33, 100]);
+    assert.equal(await done, undefined);
+    assert.deepEqual(progress, [33, 100]);
   });
 
   it('rejects when the server does not answer 200', async () => {
     const done = createApi('').uploadPcap(new Blob(['x']), 'abc123', () => {});
-    expect(xhrs[0].url).toBe('/pcap/upload/abc123');
+    assert.equal(xhrs[0].url, '/pcap/upload/abc123');
     xhrs[0].finish(500);
-    await expect(done).rejects.toThrow('HTTP 500');
+    await assert.rejects(done, /HTTP 500/);
   });
 });

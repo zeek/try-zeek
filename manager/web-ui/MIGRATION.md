@@ -156,7 +156,7 @@ passing unchanged.
   `Provider`/`connect` work with any store that has `getState`, `subscribe` and
   `dispatch`, so they run on the new store unchanged. Drop `redux-logger`
   (development-only logging in `index.js`).
-- [ ] Leave `actions.js`, `broutil.js` and `tbhistory.js` mostly unchanged. That
+- [x] Leave `actions.js`, `broutil.js` and `tbhistory.js` mostly unchanged. That
       keeps the existing unit tests valid.
 - [x] Move the network calls into `src/api.js`. Read the API host in one place,
       `src/config.js`, still from `process.env.REACT_APP_TRY_BRO_API_HOST`.
@@ -164,7 +164,7 @@ passing unchanged.
       the switch to `VITE_TRY_BRO_API_HOST` waits for Phase 3. The e2e mocks
       match any host, so add unit tests for the URLs `api.js` builds, with and
       without a host.
-- [ ] Port the unit tests from Jest (`react-scripts test`) to `node:test` and
+- [x] Port the unit tests from Jest (`react-scripts test`) to `node:test` and
       `node:assert`:
   - `npm test` becomes
     `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/`;

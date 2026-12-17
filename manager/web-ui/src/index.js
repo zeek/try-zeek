@@ -1,14 +1,14 @@
 import React from 'react';
 import { render } from 'react-dom';
-import App from './App';
+import App from './App.js';
 
 import { Provider } from 'react-redux';
 
-import { tbhistory } from './tbhistory';
-import { handleLocationChange } from './actions';
+import { tbhistory } from './tbhistory.js';
+import { handleLocationChange } from './actions.js';
 
-import tryBroApp from './reducers';
-import { createStore } from './store';
+import tryBroApp from './reducers.js';
+import { createStore } from './store.js';
 
 import 'bootstrap/dist/css/bootstrap.css';
 

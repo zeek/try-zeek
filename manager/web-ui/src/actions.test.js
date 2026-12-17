@@ -1,6 +1,11 @@
-import { handleLocationChange, execSubmit, formatSubmit, setCode, setVersion, pcapSelected } from './actions';
-import { createStore } from './store';
-import tryBroApp from './reducers';
+import { beforeEach, describe, it, mock } from 'node:test';
+import assert from 'node:assert/strict';
+
+import './fake-window.js';
+import { handleLocationChange, execSubmit, formatSubmit, setCode, setVersion, pcapSelected } from './actions.js';
+import { createStore } from './store.js';
+import tryBroApp from './reducers.js';
+import { tbhistory } from './tbhistory.js';
 
 function makeStore() {
   return createStore(tryBroApp);
@@ -13,7 +18,7 @@ function location({ pathname = '/', search = '', hash = '' } = {}) {
 // Route a mocked fetch by URL substring; record every call for payload assertions.
 function mockFetch(routes = {}) {
   const calls = [];
-  const fn = jest.fn((url, opts) => {
+  const fn = mock.fn((url, opts) => {
     calls.push({ url, opts });
     const key = Object.keys(routes).find((k) => url.includes(k));
     const body = key ? routes[key] : {};
@@ -25,28 +30,29 @@ function mockFetch(routes = {}) {
 
 beforeEach(() => {
   global.fetch = () => Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+  window.location.hash = '';
 });
 
 describe('handleLocationChange routing', () => {
   it('dispatches pcapSelected for ?pcap= query param', () => {
     const store = makeStore();
     handleLocationChange(store.dispatch, location({ search: '?pcap=test.pcap' }));
-    expect(store.getState().pcap.pcap).toBe('test.pcap');
+    assert.equal(store.getState().pcap.pcap, 'test.pcap');
   });
 
   it('dispatches setVersion for ?version= query param', () => {
     const store = makeStore();
     handleLocationChange(store.dispatch, location({ search: '?version=6.0' }));
-    expect(store.getState().versions.version).toBe('6.0');
+    assert.equal(store.getState().versions.version, '6.0');
   });
 
   it('defaults to the hello example on empty root path', () => {
-    const { tbhistory } = require('./tbhistory');
-    const pushSpy = jest.spyOn(tbhistory, 'push');
+    const pushSpy = mock.method(tbhistory, 'push');
     const store = makeStore();
     handleLocationChange(store.dispatch, location());
-    expect(pushSpy).toHaveBeenCalledWith({ pathname: '/', search: 'example=hello' });
-    pushSpy.mockRestore();
+    assert.equal(pushSpy.mock.callCount(), 1);
+    assert.deepEqual(pushSpy.mock.calls[0].arguments, [{ pathname: '/', search: 'example=hello' }]);
+    pushSpy.mock.restore();
   });
 
   it('loads a saved job from /tryzeek/saved/<job>', async () => {
@@ -59,10 +65,10 @@ describe('handleLocationChange routing', () => {
     });
     const store = makeStore();
     await handleLocationChange(store.dispatch, location({ pathname: '/tryzeek/saved/abc123' }));
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('/saved/abc123'));
-    expect(store.getState().code.sources).toEqual([{ name: 'main.zeek', content: 'saved!' }]);
-    expect(store.getState().versions.version).toBe('7.0');
-    expect(store.getState().pcap.pcap).toBe('saved.pcap');
+    assert.ok(global.fetch.calls.some((c) => c.url.includes('/saved/abc123')));
+    assert.deepEqual(store.getState().code.sources, [{ name: 'main.zeek', content: 'saved!' }]);
+    assert.equal(store.getState().versions.version, '7.0');
+    assert.equal(store.getState().pcap.pcap, 'saved.pcap');
   });
 });
 
@@ -80,10 +86,10 @@ describe('execSubmit request payload (API contract)', () => {
     await store.dispatch(execSubmit());
 
     const runCall = global.fetch.calls.find((c) => c.url.includes('/run'));
-    expect(runCall).toBeDefined();
-    expect(runCall.opts.method).toBe('post');
-    expect(runCall.opts.headers['Content-Type']).toBe('application/json');
-    expect(JSON.parse(runCall.opts.body)).toEqual({
+    assert.ok(runCall);
+    assert.equal(runCall.opts.method, 'post');
+    assert.equal(runCall.opts.headers['Content-Type'], 'application/json');
+    assert.deepEqual(JSON.parse(runCall.opts.body), {
       sources: [{ name: 'main.zeek', content: 'event zeek_init(){}' }],
       version: '6.0',
       pcap: 'demo.pcap',
@@ -105,11 +111,13 @@ describe('formatSubmit request payload (API contract)', () => {
     await store.dispatch(formatSubmit());
 
     const call = global.fetch.calls.find((c) => c.url.includes('/format'));
-    expect(call.opts.method).toBe('post');
-    expect(JSON.parse(call.opts.body)).toEqual({
+    assert.equal(call.opts.method, 'post');
+    assert.deepEqual(JSON.parse(call.opts.body), {
       sources: [{ name: 'main.zeek', content: 'messy' }],
     });
-    expect(store.getState().code.sources).toEqual([{ name: 'main.zeek', content: 'formatted' }]);
-    expect(store.getState().exec.errors['main.zeek'][0]).toMatchObject({ type: 'warning', text: 'w' });
+    assert.deepEqual(store.getState().code.sources, [{ name: 'main.zeek', content: 'formatted' }]);
+    const [error] = store.getState().exec.errors['main.zeek'];
+    assert.equal(error.type, 'warning');
+    assert.equal(error.text, 'w');
   });
 });
