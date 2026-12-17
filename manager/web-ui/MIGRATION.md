@@ -159,8 +159,10 @@ full e2e suite passed unchanged after each commit. What came out of it:
 - `npm test` runs 77 unit tests on `node:test` in about 0.1 s. They need
   Node 22.7 or later, for ES module syntax detection; CI uses 24. The
   Dockerfile's `node:22.12` image only builds the app, so it isn't affected.
-  The tests were only run locally on Node 26, so the first CI run on 24 is the
-  check.
+  The first CI run on Node 24 failed: given a directory (`--test src/`), Node
+  24 runs it as a script, which loads `src/index.js` (JSX), while Node 26
+  searches it for test files. `npm test` now passes a glob,
+  `'src/**/*.test.js'`, which means the same on both.
 
 - [x] Replace `redux` and `redux-thunk` with a small `src/store.js` (about 20
       lines):
@@ -192,7 +194,8 @@ full e2e suite passed unchanged after each commit. What came out of it:
 - [x] Port the unit tests from Jest (`react-scripts test`) to `node:test` and
       `node:assert`:
   - `npm test` becomes
-    `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/`;
+    `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'src/**/*.test.js'`
+    (a glob, not a directory: see the note above);
   - the source files need to be valid ESM for Node:
     - relative imports need explicit extensions (`./tbhistory.js`), which CRA
       also accepts;

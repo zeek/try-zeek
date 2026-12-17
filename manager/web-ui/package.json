@@ -21,7 +21,7 @@
   "scripts": {
     "start": "react-scripts start",
     "build": "react-scripts build",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test src/",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test 'src/**/*.test.js'",
     "eject": "react-scripts eject"
   },
   "browserslist": {
